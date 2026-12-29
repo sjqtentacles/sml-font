@@ -24,7 +24,7 @@ glyph rendered with `Font.drawText`, encoded to PNG.*
 
 ## Status
 
-- 36 assertions, green on MLton and Poly/ML.
+- 81 assertions, green on MLton and Poly/ML.
 - Basis-library only; deterministic across compilers (PNG output is
   byte-identical run to run).
 - Vendors `sml-image` + `sml-raster` (and their deps `sml-inflate`,
@@ -91,6 +91,9 @@ val img'  = Font.drawText img { x = 8, y = 8, scale = 2, color = white } font "H
 - **Bitmaps**: `glyph` returns a fresh `bool array` of length `w*h`, top-left
   origin, indexed `row*w + col`. Each call copies, so mutating the result is
   safe.
+- **Placement**: a line's baseline is `FONT_ASCENT` (else the top of
+  `FONTBOUNDINGBOX`) below its top; each bitmap is placed relative to the pen and
+  the baseline by its `BBX` offsets.
 - **Rendering**: on-pixels are written as opaque `scale`×`scale` blocks of
   `color` (straight overwrite of RGBA); off-pixels are untouched. All drawing is
   clipped to the image bounds, so off-screen text never raises.
@@ -103,10 +106,14 @@ val img'  = Font.drawText img { x = 8, y = 8, scale = 2, color = white } font "H
   `DEFAULT_CHAR`, and per-glyph `ENCODING` / `DWIDTH` / `BBX` / hex `BITMAP`
   rows (leftmost pixel in the MSB, each row padded to whole bytes) — the common
   subset emitted by real bitmap fonts. Encodings `0..255` are indexed directly.
-  Integer fields are parsed via `IntInf` and bounded to the fixed 32-bit range
-  `[-2147483648, 2147483647]`, so an oversized field raises `Font` identically
-  on MLton (32-bit `int`) and Poly/ML (63-bit `int`) instead of raising
-  `Overflow` on MLton — real BDF metrics are all small.
+  Integer fields are bounded to the fixed 32-bit range, and sizes, offsets and
+  advances to 4096 pixels, so an oversized field raises `Font` identically on
+  MLton (32-bit `int`) and Poly/ML (63-bit `int`) — real BDF metrics are all
+  small.
+- **Malformed input**: non-numeric or missing values, negative sizes, bitmap rows
+  that are short or not hex, a `STARTCHAR` before the previous `ENDCHAR`, a wrong
+  `CHARS` count, and a glyph with no `DWIDTH` (its own or font-level) all raise
+  `Font`.
 
 ## The bundled font
 

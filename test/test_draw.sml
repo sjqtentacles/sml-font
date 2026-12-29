@@ -52,6 +52,53 @@ struct
       val p = px img5 (1, 0)
       val () = H.checkBool "A pixel is red"
                  (true, #r p = 0w255 andalso #g p = 0w0 andalso #b p = 0w0)
+
+      val () = H.section "drawText places each glyph by its BBX offsets"
+      fun render (w, h) { x, y, scale } f s =
+        imageRows (F.drawText (I.fill (w, h) black)
+                     { x = x, y = y, scale = scale, color = white } f s)
+      val at0 = { x = 0, y = 0, scale = 1 }
+      val () = H.checkStringList "2x2 box on the baseline, bearing 1"
+                 ([ "....." , "....." , "....." , "....." , "....." , ".##.." , ".##.." ],
+                  render (5, 7) at0 (F.parseBdf (oneGlyph ("2 2 1 0", ["C0", "C0"]))) "a")
+      (* ascent 3, descent 1: 'a' sits on the baseline, 'g' hangs one below it,
+         ',' starts one pixel left of the pen. *)
+      fun rcd (enc, dw, bbx, rows) =
+        "STARTCHAR c\nENCODING " ^ enc ^ "\nDWIDTH " ^ dw ^ " 0\nBBX " ^ bbx ^ "\nBITMAP\n"
+        ^ String.concat (List.map (fn r => r ^ "\n") rows) ^ "ENDCHAR\n"
+      val glyphs = rcd ("97", "3", "2 2 0 0", ["C0", "C0"])
+                   ^ rcd ("103", "3", "2 3 0 -1", ["C0", "C0", "40"])
+                   ^ rcd ("44", "2", "2 1 -1 -1", ["C0"])
+      val prop = F.parseBdf ("STARTFONT 2.1\nFONT_ASCENT 3\nFONT_DESCENT 1\n" ^ glyphs)
+      val () = H.checkStringList "proportional font"
+                 ([ "........" , "##.##..." , "##.##..." , "....###." ],
+                  render (8, 4) at0 prop "ag,")
+      val () = H.checkStringList "proportional font at scale 2"
+                 ([ "......" , "......" , "####.." , "####.." , "####.." , "####.." , "......" , "......" ],
+                  render (6, 8) { x = 0, y = 0, scale = 2 } prop "a")
+      val () = H.checkStringList "ascent taken from the bounding box"
+                 ([ "........" , "##.##..." , "##.##..." , "....###." ],
+                  render (8, 4) at0
+                    (F.parseBdf ("STARTFONT 2.1\nFONTBOUNDINGBOX 3 4 -1 -1\n" ^ glyphs)) "ag,")
+
+      val () = H.section "drawText clipping at extreme positions"
+      val aRows = [ ".###." , "#...#" , "#...#" , "#####" , "#...#" , "#...#" , "#...#" ]
+      val blank = List.tabulate (7, fn _ => ".....")
+      val () = H.checkStringList "x = 2^31-1" (blank,
+                 render (5, 7) { x = 2147483647, y = 0, scale = 1 } font "AB")
+      val () = H.checkStringList "y = 2^31-1" (blank,
+                 render (5, 7) { x = 0, y = 2147483647, scale = 1 } font "A\nB")
+      val () = H.checkStringList "x = y = -2^31" (blank,
+                 render (5, 7) { x = ~2147483648, y = ~2147483648, scale = 1 } font "A")
+      val () = H.checkStringList "partly off the left and top edges"
+                 ([ "..#.." , "..#.." , "###.." , "..#.." , "..#.." , "..#.." , "....." ],
+                  render (5, 7) { x = ~2, y = ~1, scale = 1 } font "A")
+      (* pixel (1,0) of 'A' covers the whole image *)
+      val () = H.checkStringList "scale 2^31-1 fills the image"
+                 (List.tabulate (7, fn _ => "#####"),
+                  render (5, 7) { x = ~2147483647, y = 0, scale = 2147483647 } font "A")
+      val () = H.checkStringList "back on screen after a newline" (aRows,
+                 render (5, 7) { x = 0, y = ~7, scale = 1 } font "AAAA\nA")
     in
       ()
     end
