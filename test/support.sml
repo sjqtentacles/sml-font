@@ -27,6 +27,19 @@ struct
   fun isBlack ({ r, g, b, ... } : I.rgba8) =
     r = 0w0 andalso g = 0w0 andalso b = 0w0
 
+  (* A one-glyph font ('a', advance 6, 7-pixel ascent) with the given BBX values
+     and bitmap rows. *)
+  fun oneGlyph (bbx, rows) =
+    "STARTFONT 2.1\nFONTBOUNDINGBOX 5 7 0 0\nFONT_ASCENT 7\nFONT_DESCENT 0\n\
+    \STARTCHAR a\nENCODING 97\nDWIDTH 6 0\nBBX " ^ bbx ^ "\nBITMAP\n"
+    ^ String.concat (List.map (fn r => r ^ "\n") rows) ^ "ENDCHAR\nENDFONT\n"
+
+  (* A whole image as '#' (red channel set) / '.' rows. *)
+  fun imageRows (img : I.image) =
+    List.tabulate (#height img, fn y =>
+      String.implode (List.tabulate (#width img, fn x =>
+        if #r (I.getPixel img (x, y)) = 0w0 then #"." else #"#")))
+
   (* Render `bits` of a glyph as a list of '#'/'.' rows for readable asserts. *)
   fun bitsToRows ({ w, h, bits } : { w : int, h : int, bits : bool array }) =
     List.tabulate (h, fn r =>
