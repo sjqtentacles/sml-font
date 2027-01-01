@@ -10,5 +10,11 @@ test_parse.sml
 test_glyph.sml
 test_measure.sml
 test_draw.sml
+fixtures.sml
+test_metrics.sml
+test_codepoints.sml
+test_props.sml
+test_compose.sml
+test_more.sml
 entry.sml
 main.sml

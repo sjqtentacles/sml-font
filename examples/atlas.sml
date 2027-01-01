@@ -1,7 +1,11 @@
 (* sml-font demo: parses the vendored data/font5x7.bdf, then uses sml-raster for
-   the background/panels and Font.drawText to render a title, a few sample lines
+   the background/panels and Font.drawTexts to render a title, a few sample lines
    at different scales/colors, and a full printable-ASCII glyph atlas; writes
-   assets/atlas.png. *)
+   assets/atlas.png.
+
+   Every string goes through ONE Font.drawTexts call, which copies the image
+   once; a Font.drawText per string would copy all 640x360 pixels about a
+   hundred times for the same picture. *)
 
 fun rgba (r, g, b) : Image.rgba8 =
   { r = Word8.fromInt r, g = Word8.fromInt g, b = Word8.fromInt b, a = 0w255 }
@@ -31,15 +35,16 @@ val img0 = Raster.blank (width, height) bg
 val img1 = Raster.fillRect img0 { x = 16, y = 16, w = width - 32, h = height - 32 } panel
 val img2 = Raster.rect img1 { x = 16, y = 16, w = width - 32, h = height - 32 } border
 
-fun text img (x, y) scale color s =
-  Font.drawText img { x = x, y = y, scale = scale, color = color } font s
+fun text (x, y) scale color s =
+  { x = x, y = y, scale = scale, color = color, text = s }
 
 (* --- title + sample lines --- *)
-val img3 = text img2 (34, 36) 5 accent "sml-font"
-val img4 = text img3 (36, 86) 2 fg "Pure Standard ML bitmap font (BDF) -> sml-image"
-val img5 = text img4 (36, 108) 2 warm "The quick brown fox jumps over the lazy dog"
-val img6 = text img5 (36, 130) 2 green "0123456789  +-*/=  (){}[]  <>  @#&%"
-val img7 = text img6 (36, 152) 2 pink "drawText / glyph / measure  ->  sml-plot ready"
+val lines =
+  [ text (34, 36) 5 accent "sml-font"
+  , text (36, 86) 2 fg "Pure Standard ML bitmap font (BDF) -> sml-image"
+  , text (36, 108) 2 warm "The quick brown fox jumps over the lazy dog"
+  , text (36, 130) 2 green "0123456789  +-*/=  (){}[]  <>  @#&%"
+  , text (36, 152) 2 pink "drawText / glyph / measure  ->  sml-plot ready" ]
 
 (* --- glyph atlas: every printable ASCII glyph in a light grid --- *)
 val gx0 = 36
@@ -49,23 +54,25 @@ val cellW = 21
 val cellH = 26
 val gscale = 3
 
-fun atlasCell (img, idx) =
-  let
-    val code = 32 + idx
-    val col = idx mod cols
-    val row = idx div cols
-    val cx = gx0 + col * cellW
-    val cy = gy0 + row * cellH
-    val img = Raster.rect img { x = cx, y = cy, w = cellW - 2, h = cellH - 2 } border
-  in
-    text img (cx + 3, cy + 3) gscale fg (String.str (Char.chr code))
-  end
+fun cellOrigin idx = (gx0 + (idx mod cols) * cellW, gy0 + (idx div cols) * cellH)
 
 val numGlyphs = 95  (* 32..126 inclusive *)
-fun atlasLoop (img, i) =
-  if i >= numGlyphs then img else atlasLoop (atlasCell (img, i), i + 1)
 
-val imgFinal = atlasLoop (img7, 0)
+(* the cell frames, then every label in one batch *)
+fun frames (img, i) =
+  if i >= numGlyphs then img
+  else
+    let val (cx, cy) = cellOrigin i in
+      frames (Raster.rect img { x = cx, y = cy, w = cellW - 2, h = cellH - 2 } border, i + 1)
+    end
+
+val cells =
+  List.tabulate (numGlyphs, fn idx =>
+    let val (cx, cy) = cellOrigin idx in
+      text (cx + 3, cy + 3) gscale fg (String.str (Char.chr (32 + idx)))
+    end)
+
+val imgFinal = Font.drawTexts (frames (img2, 0)) (lines @ cells) font
 
 val () =
   let val os = BinIO.openOut "assets/atlas.png"

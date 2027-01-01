@@ -3,3 +3,4 @@ $(SML_LIB)/basis/basis.mlb
 ../src/font.mlb
 
 atlas.sml
+metrics.sml
