@@ -6,6 +6,11 @@ fun runAllSuites () =
   ; GlyphTests.run ()
   ; MeasureTests.run ()
   ; DrawTests.run ()
+  ; MetricsTests.run ()
+  ; CodePointTests.run ()
+  ; PropsTests.run ()
+  ; ComposeTests.run ()
+  ; MoreTests.run ()
   ; Harness.run () )
 
 fun main () =
